@@ -71,4 +71,5 @@ too ([interface.md](interface.md)), but only as build products.
 
 The design: [scenes.md](scenes.md), [modalities.md](modalities.md),
 [teacher.md](teacher.md), [interface.md](interface.md),
-[domains.md](domains.md). The order: [roadmap.md](roadmap.md).
+[domains.md](domains.md), [chat.md](chat.md), [content.md](content.md),
+[engineering.md](engineering.md). The order: [roadmap.md](roadmap.md).

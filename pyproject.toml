@@ -1,0 +1,30 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "odtrta"
+version = "0.1.0"
+description = "A dataset that is a program: generated scenes, computed answers, steered by the learner."
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.11"
+# The core has no dependencies. Domains that need heavy libraries get extras.
+dependencies = []
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+
+[project.scripts]
+odtrta = "odtrta.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["odtrta*"]
+
+[tool.setuptools.package-data]
+odtrta = ["*.toml", "domains/*/*.toml"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["slow: longer simulations (run with -m slow)"]
+addopts = "-m 'not slow'"

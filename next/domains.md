@@ -1,6 +1,7 @@
 # Domains
 
-Status: plan. A domain gets built when the one before it passes its
+Status: arithmetic built (`odtrta/domains/arithmetic/`); it hasn't faced
+a real learner yet. A domain gets built when the one before it passes its
 learnability test, never in bulk.
 
 ## What a domain is
@@ -51,8 +52,10 @@ learners' statistics show is missing.
 
 ## Next
 
-- Arithmetic, absorbing Praxis's `synthetic-tool-calling` and
-  `synthetic-print` generators.
+- Arithmetic's learnability test, which is the Praxis run (roadmap steps 3
+  and 4).
+- Then code execution. Praxis's `synthetic-print` (the model asks the
+  question) waits for multi-turn framings ([chat.md](chat.md)).
 
 ## To judge
 

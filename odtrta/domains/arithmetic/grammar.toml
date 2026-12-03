@@ -1,0 +1,144 @@
+# Arithmetic phrasing. ask.<task> is the question, say.<task> the answer
+# as a sentence ({answer} is the computed value), state.<task> a bare
+# statement of the fact. Shared pieces (instructions, exercise scaffolding)
+# are in odtrta/framings.toml.
+#
+# Any change here changes documents: bump VERSION in __init__.py.
+
+what = ["What is", "What's", "So, what is", "Quick question: what is", "Hey, what's"]
+imp = ["Find", "Compute", "Calculate", "Work out", "Evaluate", "Determine"]
+imp_q = ["Can you find", "Could you compute", "Can you work out", "Would you calculate", "Can you tell me"]
+
+[ask]
+add = [
+    "<what> {a} plus {b}?",
+    "<what> {a} + {b}?",
+    "{a} + {b} = ?",
+    "{a} + {b}",
+    "<what> the sum of {a} and {b}?",
+    "<imp> the sum of {a} and {b}.",
+    "<imp_q> the sum of {a} and {b}?",
+    "<imp> {a} + {b}.",
+    "Add {a} and {b}.",
+    "What do you get if you add {a} and {b}?",
+    "What do you get when you add {b} to {a}?",
+    "How much is {a} plus {b}?",
+    "{a} plus {b} is what?",
+]
+sub = [
+    "<what> {a} minus {b}?",
+    "<what> {a} - {b}?",
+    "{a} - {b} = ?",
+    "{a} - {b}",
+    "<what> the difference between {a} and {b}?",
+    "<imp> {a} - {b}.",
+    "<imp_q> {a} minus {b}?",
+    "Subtract {b} from {a}.",
+    "What do you get if you take {b} away from {a}?",
+    "How much is {a} minus {b}?",
+    "What is left if you subtract {b} from {a}?",
+]
+mul = [
+    "<what> {a} times {b}?",
+    "<what> {a} × {b}?",
+    "{a} * {b} = ?",
+    "{a} × {b} = ?",
+    "<what> the product of {a} and {b}?",
+    "<imp> {a} × {b}.",
+    "<imp> the product of {a} and {b}.",
+    "<imp_q> the product of {a} and {b}?",
+    "Multiply {a} by {b}.",
+    "How much is {a} multiplied by {b}?",
+    "What do you get if you multiply {a} by {b}?",
+]
+max = [
+    "Which is larger, {a} or {b}?",
+    "Which is bigger: {a} or {b}?",
+    "Which number is greater, {a} or {b}?",
+    "<what> the larger of {a} and {b}?",
+    "<what> the maximum of {a} and {b}?",
+    "Of {a} and {b}, which is larger?",
+    "Pick the bigger number: {a} or {b}.",
+    "Can you tell me which is greater, {a} or {b}?",
+    "{a} or {b}: which is more?",
+]
+next = [
+    "What comes next: {terms}, ...?",
+    "What is the next number in the sequence {terms}?",
+    "Continue the sequence: {terms}, ...",
+    "{terms}, ... what comes next?",
+    "Find the next term: {terms}.",
+    "What number follows {terms}?",
+    "Give the next term of {terms}.",
+    "<what> the next number after {terms}?",
+]
+
+[say]
+add = [
+    "The sum of {a} and {b} is {answer}.",
+    "{a} plus {b} is {answer}.",
+    "{a} + {b} = {answer}.",
+    "Adding {a} and {b} gives {answer}.",
+    "That comes to {answer}.",
+    "It's {answer}.",
+    "The answer is {answer}.",
+]
+sub = [
+    "{a} minus {b} is {answer}.",
+    "The difference is {answer}.",
+    "Subtracting {b} from {a} leaves {answer}.",
+    "{a} - {b} = {answer}.",
+    "That leaves {answer}.",
+    "The answer is {answer}.",
+]
+mul = [
+    "{a} times {b} is {answer}.",
+    "The product is {answer}.",
+    "{a} × {b} = {answer}.",
+    "Multiplying {a} by {b} gives {answer}.",
+    "The answer is {answer}.",
+]
+max = [
+    "{answer} is larger.",
+    "The larger number is {answer}.",
+    "{answer} is the bigger of the two.",
+    "{answer} is greater.",
+    "It's {answer}.",
+]
+next = [
+    "The next number is {answer}.",
+    "Next comes {answer}.",
+    "The sequence continues with {answer}.",
+    "It's {answer}.",
+]
+
+[state]
+add = [
+    "{a} + {b} = {answer}",
+    "{a} plus {b} equals {answer}.",
+    "The sum of {a} and {b} is {answer}.",
+    "Adding {a} and {b} gives {answer}.",
+]
+sub = [
+    "{a} - {b} = {answer}",
+    "{a} minus {b} equals {answer}.",
+    "The difference between {a} and {b} is {answer}.",
+    "Taking {b} from {a} leaves {answer}.",
+]
+mul = [
+    "{a} × {b} = {answer}",
+    "{a} * {b} = {answer}",
+    "{a} times {b} equals {answer}.",
+    "The product of {a} and {b} is {answer}.",
+]
+max = [
+    "Of {a} and {b}, {answer} is larger.",
+    "max({a}, {b}) = {answer}",
+    "{answer} is the larger of {a} and {b}.",
+    "Between {a} and {b}, the bigger number is {answer}.",
+]
+next = [
+    "{terms}, {answer}",
+    "The sequence {terms} continues with {answer}.",
+    "After {terms} comes {answer}.",
+]

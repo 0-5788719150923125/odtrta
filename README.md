@@ -4,7 +4,7 @@ _One dataset to rule them all._
 
 ---
 
-**Status:** private, design stage. Nothing runs yet. [next/](next/) is the project for now, and [next/roadmap.md](next/roadmap.md) is the order it gets built in.
+**Status:** private, proof of concept. The core, the arithmetic domain and the first teacher are built and tested against simulated learners; the first run on a real learner (Praxis) is next. [next/roadmap.md](next/roadmap.md) is the order things get built in.
 
 ---
 
@@ -15,6 +15,38 @@ odtrta is a dataset that is a program. It doesn't ship a frozen dump. It generat
 It listens to the model it feeds. The trainer reports how it is doing on each kind of example, and odtrta makes more of what the model is learning right now, and less of what it has mastered or can't reach yet. And it keeps changing. New domains, views and phrasings arrive as versioned revisions, never as one upload that nobody touches again.
 
 The first consumer is [Praxis](https://github.com/0-5788719150923125/praxis). The interface assumes no trainer, tokenizer or architecture.
+
+<details open>
+
+<summary>usage</summary>
+
+```sh
+pip install -e .            # no dependencies; Python 3.11+
+pip install -e '.[dev]'     # plus pytest
+```
+
+```python
+from odtrta import Stream, Accepts
+
+stream = Stream(seed=0, teacher="factored", accepts=Accepts(max_chars=1024))
+docs = stream.sample(32)                   # training documents
+probes = stream.sample(16, split="eval")   # held-out pairs: evaluate, never train
+stream.report([{"id": d.id, "correct": True,
+                "loss": {"answer": 0.12}, "tokens": {"answer": 3}} for d in docs])
+stream.metrics()                           # gaps and teacher state, as floats
+```
+
+`odtrta.adapters` turns documents into Hugging Face chat messages or plain text, finds the role spans in whatever a chat template renders, maps them onto a tokenizer's offsets, and builds reports from per-token losses ([next/interface.md](next/interface.md)).
+
+```sh
+odtrta sample -n 5          # look at documents
+odtrta rebuild <id>         # any document, rebuilt from its id
+odtrta info                 # cells, held-out sets, phrasing variety
+odtrta bench                # documents per second per core
+odtrta simulate             # every teacher against simulated learners
+```
+
+</details>
 
 <details>
 
@@ -28,6 +60,9 @@ Each part of the design has its own note in [next/](next/):
 - [The teacher](next/teacher.md) - how the trainer's statistics decide what gets generated next.
 - [The interface](next/interface.md) - what a consumer gets, what it reports back, and how a run records exactly what it saw.
 - [Domains](next/domains.md) - the planned domains, each with the program that computes its answers.
+- [Chat, instructions and pretraining](next/chat.md) - what odtrta can teach a chat model, and what it can't.
+- [Content](next/content.md) - where phrasing, corpora and real passages are stored.
+- [Engineering](next/engineering.md) - where generation time goes, determinism, packaging, and when native code is worth it.
 - [Roadmap](next/roadmap.md) - what gets built, in order.
 
 </details>
@@ -36,13 +71,13 @@ Each part of the design has its own note in [next/](next/):
 
 <summary>layout</summary>
 
-Planned, not yet built:
-
-- **`odtrta/`** - the package: scenes, views, tasks, framings, the teacher and the sampler, each a registry.
-- **`odtrta/domains/`** - one folder per domain, each with its own optional dependencies.
-- **`tests/`** - every domain's oracle tests (its answers are right) and its renderer tests (every view shows the same scene).
-- **`docs/`** - generated from the registries; never edited by hand.
+- **`odtrta/`** - the package: the RNG (`rng.py`), documents and ids, grammars, the four layers (`core.py`, `framing.py`), the consumer interface (`stream.py`, `adapters.py`), the cell space, the simulated learner and the benchmark.
+- **`odtrta/teacher/`** - the factored teacher and the baselines it has to beat.
+- **`odtrta/domains/`** - one folder per domain: its code and its phrasing grammar.
+- **`tests/`** - RNG vectors, rebuild and golden tests, every domain's oracle and view tests, the teachers against simulated learners.
 - **[`next/`](next/)** - design notes and the [roadmap](next/roadmap.md).
+
+Planned: `docs/`, generated from the registries and never edited by hand.
 
 </details>
 

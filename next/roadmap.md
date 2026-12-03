@@ -3,31 +3,70 @@
 What gets built, in order. Each step has a test it must pass before the next
 one starts. The design behind each is in its note.
 
-1. **The four layers and the document format** ([scenes.md](scenes.md),
-   [interface.md](interface.md)) - scene, view, task and framing
-   interfaces; typed-part documents with role spans; ids that rebuild a
-   document exactly. Test: a document rebuilt from its id matches byte for
-   byte.
-2. **Arithmetic** ([domains.md](domains.md)) - absorbing Praxis's
-   generators. Test: oracle and view tests pass.
-3. **Code execution** - generated programs, run in a sandbox. Test: the same
-   interfaces serve it unchanged; if they don't, fix them now, while only
-   two domains depend on them.
-4. **Stage 0 teacher** ([teacher.md](teacher.md)) - learning-progress
-   bandit, automatic difficulty, the framing and difficulty gaps as
-   metrics.
-5. **The Praxis run** - one opt-in collection, small weight, reports wired
-   back. Test: accuracy climbs with difficulty, and holds on held-out
-   difficulty and held-out framings. If it holds on what it trained on but
-   fails held-out framings, fix the phrasing before adding domains.
-6. **Charts** ([modalities.md](modalities.md)) - the first image view,
+## Proof of concept
+
+Steps 1 and 2 are built and their tests pass. Step 3 is next, and starts on
+the Praxis side.
+
+Steps 1 to 4 answer one question: does steering generation by the
+learner's statistics beat not steering? One domain with a spread of tasks
+is enough to answer it, so code execution waits until after the answer.
+
+1. **Core and arithmetic** ([engineering.md](engineering.md),
+   [scenes.md](scenes.md), [interface.md](interface.md),
+   [domains.md](domains.md)) - the RNG spec with test vectors; scene,
+   view, task and framing interfaces with a keyed stream per layer;
+   typed-part documents with ids; framings as small grammars; arithmetic
+   with a handful of tasks that differ in learnability, absorbing Praxis's
+   generators; `pyproject.toml`. Test: a document rebuilt from its id
+   matches byte for byte; changing a framing leaves the scene unchanged;
+   oracle and view tests pass; the benchmark runs. **Built.**
+2. **Stage 0 teacher** ([teacher.md](teacher.md)) - the factored learner
+   model, Thompson sampling over expected progress per second, floors, the
+   gaps as metrics. Test, before any GPU: against a simulated learner with
+   known structure (a few hidden skills shared across tasks, views and
+   framings, plus some interactions the model can't represent; one task
+   learnable, one slow, one never), it recovers the shared skills, finds
+   each task's difficulty frontier, and leaves the impossible task at its
+   floor. **Built**; the simulator beats every baseline
+   ([teacher.md](teacher.md)).
+3. **Praxis reports** ([interface.md](interface.md)) - Praxis's side: the
+   dataset type, a per-token document index, answers whole within a row,
+   reports per document, logged. One run on a fixed mix with odtrta as the
+   only source. Test: fitted offline, the factored model predicts held-out
+   reports better than a running average per task. If it doesn't, the
+   teacher has nothing to steer with; fix the model before step 4.
+4. **The steering comparison** - fixed, loss, progress and factored
+   teachers ([teacher.md](teacher.md)), at the same token budget and
+   learner seed. Test: the factored teacher beats the best of the others
+   on held-out difficulty and held-out framings. If the model holds on
+   trained framings but fails held-out ones, fix the phrasing before
+   anything else.
+
+## After
+
+5. **Conversations** ([chat.md](chat.md)) - a multi-turn framing over
+   arithmetic scenes (follow-ups, unanswerable questions), with one
+   result per answer in reports. Test: Praxis's held-out multi-turn
+   accuracy rises without its own chat evaluations falling.
+6. **Code execution** - generated programs, run in a long-lived sandbox.
+   Test: the same interfaces serve it unchanged; if they don't, fix them
+   now, while only two domains depend on them.
+7. **Charts** ([modalities.md](modalities.md)) - the first image view,
    with a small vision-language model as the reference consumer. Test: the
    modality gap is measurable, and shrinks when image views of scenes the
    learner already answers from text are added.
-7. **The service** - odtrta as its own process, rolling pools for
+8. **Real sources as cells** ([interface.md](interface.md)) - Praxis
+   reports its other sources by name and the teacher weights them. Test:
+   the mixed run is no worse on those sources than Praxis's own loss
+   weighting.
+9. **The service** - odtrta as its own process, rolling pools for
    expensive views.
-8. **Snapshots** - a revision rendered to files for the Hub.
+10. **Snapshots** - a revision rendered to files for the Hub.
+11. **Public release** - PyPI through trusted publishing
+   ([engineering.md](engineering.md)), once the project stops being
+   private.
 
 After that: domains in the order the learners' statistics ask for them,
-the stage 1 teacher once stage 0 measurably falls short, then scenes with
+the stage 1 teacher once several runs have reported, then scenes with
 dynamics and actions.

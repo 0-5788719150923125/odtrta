@@ -1,0 +1,53 @@
+# Shared phrasing for framings: instructions that set the answer's form,
+# and the scaffolding of plain-text framings. Domain grammars add the
+# questions themselves (ask.*, say.*, state.*).
+#
+# Syntax: <rule> expands a rule, {slot} is filled by the framing, {{ and }}
+# are literal braces. An empty alternative means "say nothing".
+
+json_key = ["answer", "result", "value", "output", "n"]
+
+[instruct]
+plain = [
+    "",
+    "",
+    "",
+    "Reply with just the number.",
+    "Give only the number.",
+    "Just the number, please.",
+    "Answer with the number alone.",
+]
+words = [
+    "Write the answer in words.",
+    "Answer in words, not digits.",
+    "Spell the answer out in words.",
+    "Please give the answer in words.",
+    "Use words, not numerals, for the answer.",
+    "Write the number out in English words.",
+]
+sentence = [
+    "Answer in a full sentence.",
+    "Reply with a complete sentence.",
+    "Give your answer as a sentence.",
+    "Please answer in one sentence.",
+    "Say it in a full sentence.",
+]
+json = [
+    "Respond in JSON with the key \"{key}\".",
+    "Reply with a JSON object whose \"{key}\" field holds the answer.",
+    "Return JSON of the form {{\"{key}\": N}}, where N is the answer.",
+    "Answer as JSON, using the key \"{key}\".",
+    "Format the answer as a JSON object with one key, \"{key}\".",
+]
+
+[exercise]
+head = [
+    "Exercise {n}.",
+    "Problem {n}.",
+    "Question {n}:",
+    "Q{n}.",
+    "{n}.",
+    "Practice problem {n}:",
+    "",
+]
+answer = ["Answer:", "Solution:", "A:", "Result:", "Answer -", "Ans:"]

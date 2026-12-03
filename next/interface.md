@@ -1,15 +1,31 @@
 # The interface
 
-Status: design. Small on purpose: any trainer should be able to consume it.
+Status: built for text (`odtrta/stream.py`, `odtrta/adapters.py`), in
+process. Small on purpose: any trainer should be able to consume it.
 
 ## Two calls
 
-- **`sample(n)`** returns `n` documents.
+- **`sample(n)`** returns `n` training documents. `sample(n, split="eval")`
+  returns held-out pairs for measuring the gaps; a consumer evaluates on
+  them and never trains on them.
 - **`report(reports)`** takes the learner's per-example results back.
 
-Before sampling, a consumer declares what it accepts: input and output
-modalities, the longest document it takes, and optionally which domains or
-licenses to exclude. odtrta only samples cells it can serve.
+Before sampling, a consumer declares what it accepts (`Accepts`):
+modalities, whether it takes chat messages and tool calls, the longest
+document it takes in characters, and which domains to include or exclude.
+odtrta only samples cells it can serve.
+
+```python
+from odtrta import Stream, Accepts
+stream = Stream(seed=0, teacher="factored", accepts=Accepts(max_chars=1024))
+docs = stream.sample(32)
+stream.report([{"id": d.id, "correct": True,
+                "loss": {"answer": 0.12, "framing": 1.9},
+                "tokens": {"answer": 3, "framing": 20}} for d in docs])
+stream.metrics()       # gaps, frontier per task, counts: plain floats to log
+stream.record()        # versions, seed, teacher, held-out sets: log it once
+stream.state_dict()    # JSON-safe, for resuming a run
+```
 
 ## A document
 
@@ -28,10 +44,18 @@ licenses to exclude. odtrta only samples cells it can serve.
 
 ## A report
 
-Per document: its id, the loss on each role span, and whether the answer
-was exactly right (see [teacher.md](teacher.md)). Reports are optional. A
-consumer that sends none gets the default mix and fixed difficulty, which
-is still a never-repeating dataset.
+Per document, a plain dict: its `id`; `loss`, the mean per-token loss on
+each role; `tokens`, the token count on each role; and `correct`, whether
+every answer token was the argmax (see [teacher.md](teacher.md)).
+`odtrta.adapters` builds one from per-token results: `rendered_spans`
+finds the role spans in whatever string a chat template produced,
+`token_roles` maps them onto a tokenizer's offsets, and `make_report`
+reduces per-token losses and hits. Checked against the Praxis and SmolLM2
+tokenizers and templates: the answer tokens cover exactly the answer in
+every one of a thousand documents.
+
+Reports are optional. A consumer that sends none gets the default mix,
+which is still a never-repeating dataset.
 
 ## Determinism
 
@@ -59,20 +83,75 @@ the others. A run records the version of every domain it drew from, so a run
 read against itself stays meaningful even when the library changes between
 runs.
 
+## Sources it doesn't generate
+
+A teacher that sees only its own documents is steering part of a learner
+whose capacity is shared with everything else in the mix. That argues for
+odtrta seeing all of the data, but not for all of the data passing through
+odtrta. Proxying public datasets (Hugging Face streaming, shuffling,
+retries, formats, licenses) would rebuild the trainer's data loader inside a
+generator, and Praxis already has one, with its own loss-driven weighting.
+
+So the split is control, not data:
+
+- **Real sources are cells the teacher can't generate for.** The consumer
+  keeps loading them itself, and reports their loss per source in the same
+  report call, keyed by a source name instead of a document id. The
+  teacher models them alongside its own cells and returns a weight for each,
+  which the consumer's loader may follow.
+- **Bytes pass through odtrta only when odtrta changes them:** a real image
+  used as a backdrop, a real table as a scene ([modalities.md](modalities.md)).
+- **Exclusivity is an experiment, not an architecture.** The cleanest test
+  of the teacher is a run where odtrta is all of the data, because nothing
+  else moves the learner's statistics. That's a collection with odtrta as
+  its only source, not a proxy.
+
 ## Praxis
 
 Praxis consumes it through one dataset type, opt-in as its own collection,
 never mixed into its base collection: synthetic data in a mixture changes
 every run that carries it. Its existing generators (`synthetic-tool-calling`,
-`synthetic-print`) move here as odtrta's first arithmetic domain, and its
-loss-driven mixture weighting becomes stage 0 of the teacher at cell
-granularity.
+`synthetic-print`) move here as odtrta's first arithmetic domain (the
+calculator tool calls are the `tool` framing; `synthetic-print`'s
+model-asks-first shape is not yet built), and its loss-driven mixture
+weighting is one of the baselines the teacher has to beat
+([teacher.md](teacher.md)).
+
+odtrta provides everything on its side: documents as Hugging Face chat
+messages or plain text, role spans located in the rendered template, and
+reports built from per-token results. What Praxis has to change:
+
+- **A dataset type** that wraps a `Stream`, emits its documents with the
+  id in their metadata, and samples eval pairs into the validation loader.
+- **Tool turns through Praxis's own format.** Praxis's chat template
+  doesn't render a `tool` role, and its tool calls have their own layout
+  (`tool_call_messages`). The dataset type maps odtrta's tool-call
+  messages through it; `to_messages(doc, tool_calls="text")` is the
+  fallback.
+- **Per-document attribution.** Praxis packs documents into fixed rows and
+  carries overflow into the next row, then keeps only the first document's
+  metadata per row and reports the whole row's mean loss against it. The
+  per-token metadata exists inside the packer; it needs to come out as a
+  per-token document index, the way `task_type_ids` already does, so the
+  trainer can split per-token loss by document.
+- **Answers whole within a row.** A document split across rows can't be
+  scored for exact match. odtrta documents are short; the packer should
+  start a new row rather than split one, or the report skips split ones.
+- **Answer spans, not assistant turns.** In most framings the answer is
+  the whole assistant turn, but in sentence framings it is a value inside
+  one ("The sum is 82."), and exact match on the whole sentence would
+  punish a valid phrasing. Use the role spans, through the adapters.
+- **A plain objective.** Exact match from teacher forcing needs ordinary
+  next-token logits. Configurations that change that (byte-latent
+  encoders, diffusion objectives, multi-token heads) report loss only.
 
 ## Next
 
-- Pin the document and report shapes with arithmetic, code execution and
-  charts.
+- The Praxis dataset type and per-document reports (roadmap step 3).
+- Several results per document, for conversations ([chat.md](chat.md)).
 
 ## To judge
 
 - Whether the service speaks plain HTTP or something lower-level.
+- Whether the teacher's weights for real sources are advice the consumer
+  may ignore, or the consumer hands its mixture over entirely.

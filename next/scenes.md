@@ -1,6 +1,7 @@
 # Scenes, views and tasks
 
-Status: design. This is the core model the rest is built on.
+Status: built on one domain (arithmetic, `odtrta/core.py`,
+`odtrta/framing.py`). This is the core model the rest is built on.
 
 ## The four layers
 
@@ -26,6 +27,17 @@ Every example odtrta makes is built in four steps:
 Each layer is independent of the others, so variety multiplies: a new view
 shows up in every task that scene supports, and a new framing applies to
 every domain.
+
+A framing is named `<base>.<format>`. The base is the document's shape
+(`chat`, `tool`, `exercise`, `statement`); the format is the answer's form
+(`plain`, `words`, `sentence`, `json`), and every format but `plain` comes
+with an instruction asking for it ([chat.md](chat.md)). Base and format are
+the framing's features, which is how a held-out combination still gets a
+prediction ([teacher.md](teacher.md)).
+
+Each layer draws from its own keyed random stream: the scene's is keyed by
+the scene kind, difficulty and seed, so every task, view and framing of
+that kind sees the same scene for the same seed ([engineering.md](engineering.md)).
 
 ## Ground truth: real programs, not a hand-built ontology
 
@@ -63,12 +75,29 @@ template. Defenses, in order of strength:
   generated, reviewed and versioned like any other code, and live
   generation never calls a model. That keeps sampling cheap, deterministic
   and correct, because the answer never passes through a model.
+- **Framings are grammars, not lists.** A framing expands a small
+  probabilistic grammar (clause order, synonyms, optional context, the
+  answer's own sentence around the computed value), so a few dozen rules
+  give thousands of surface forms, and every rule can be read and tested.
+  The pools above fill its terminals.
 - **Held-out combinations measure it:** some (task, view, framing)
   combinations never appear in training, so failing them shows up as a
   measured gap, not a guess ([teacher.md](teacher.md)).
 - **Per-token roles:** odtrta built every document, so it knows which
   tokens are framing, which are slot values, and which are the answer. A
   consumer can stop training on framing it has already learned.
+
+## Why not a Markov chain
+
+A Markov chain trained on a corpus is tempting for variety, and wrong
+everywhere it could be used. For answers it is out by rule: its output is
+a statistical guess, not a computation, and it can phrase a correct value
+into a sentence that says something else ("not 42"). For the framing around
+an answer it is locally fluent and globally incoherent, and a small learner
+would spend capacity learning the chain's noise. For context that only has
+to be text (distractor prose ahead of a question), real passages from a
+maintained corpus are free, licensed and better. A grammar gives the same
+variety with every output checkable.
 
 ## Scenes that move
 
@@ -88,9 +117,11 @@ person, per run.
 
 ## Next
 
-- Settle the four-layer interfaces on two unlike domains (arithmetic and
-  code execution) before writing a third.
-- Decide how framings declare which view types they can hold.
+- Test the interfaces on a second, unlike domain (code execution) before
+  writing a third.
+- Multi-turn framings that chain tasks over one scene ([chat.md](chat.md)).
+- Decide how framings declare which view types they can hold, once there
+  is a view that isn't text.
 
 ## To judge
 
