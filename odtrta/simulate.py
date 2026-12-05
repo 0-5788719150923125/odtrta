@@ -4,7 +4,13 @@ The learner has a few hidden skills. Each task leans on some of them; each
 difficulty level costs more skill; views and framing features cost a
 little; every (task, framing) pair has a small quirk the factored model
 can't represent; and framings the learner has seen often get easier
-(memorizing the phrasing). Held-out framings never get that bonus, which is
+(memorizing the phrasing).
+
+One interaction is there because a real learner showed it: when a tool
+computes the answer, difficulty hardly matters (the learner copies the
+result), so the tool framing pays a fraction of each level's cost. The
+factored model's difficulty term can't vary by framing; the cells' own
+records have to catch it. Held-out framings never get that bonus, which is
 what the framing gap measures.
 
 Practice raises a skill in proportion to sigmoid'(margin): most at the
@@ -44,6 +50,9 @@ class TaskProfile:
     slope: float  # margin lost per difficulty level
     rate: float  # how fast practice moves the skills
 
+
+# Share of each difficulty level's cost a framing base pays (1 if absent).
+LEVEL_COST = {"tool": 0.15}
 
 SKILLS = 3
 CEILINGS = (8.0, 10.0, 3.0)  # skill 2 tops out: long multiplication stays out of reach
@@ -90,7 +99,8 @@ class SimulatedLearner:
         t = task_key(cell)
         p = self.profile[t]
         m = sum(l * s for l, s in zip(p.loading, self.skill))
-        m -= p.offset + p.slope * (cell.difficulty - 1)
+        level_cost = LEVEL_COST.get(FRAMINGS[cell.framing].base, 1.0)
+        m -= p.offset + p.slope * level_cost * (cell.difficulty - 1)
         m -= self.view_cost[(cell.domain, cell.view)]
         m -= sum(self.feature_cost[f] for f in FRAMINGS[cell.framing].features)
         m += self.quirk[(t, cell.framing)]

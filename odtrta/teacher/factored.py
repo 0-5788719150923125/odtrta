@@ -1,16 +1,30 @@
 """The factored teacher: a low-rank, IRT-shaped model of the learner over the
-cell's coordinates, steered by Thompson sampling over expected progress
-(``next/teacher.md``).
+cell's coordinates, each cell's own record on top of it, and Thompson
+sampling over expected progress (``next/teacher.md``).
 
-The model, for a cell c at difficulty d:
+The factored model, for a cell c at difficulty d:
 
     a_c = sum of A[x] over c's coordinates x       (task, view, framing features)
     b_c = sum of B[x] + softplus(S[task]) * (d - 1)
     P(exact answer) = sigmoid(theta . a_c - b_c)
 
 theta is the learner's ability (rank R) and drifts during the run; A, B and
-S describe the cells. Nothing is stored per cell, so 12,000 cells cost no
-more than their coordinates do.
+S describe the cells through their coordinates, so a cell with no results
+yet still gets a prediction.
+
+Each cell's own record: a fading count of its results (h hits of n), and a
+fast and a slow moving average of them. The prediction is the record with
+the factored model as its prior, worth m results:
+
+    P(c) = (h + m * P_factored(c)) / (n + m)
+
+How much the prior is worth is learned, not set: every candidate in
+PRIOR_WEIGHTS predicts each result before it is counted, and m is the one
+with the lowest recent log loss. Where the factored model fits the learner
+and results per cell are few, m grows and the model speaks for the cells;
+where it doesn't fit (a calculator making difficulty irrelevant, levels
+that aren't uniformly harder) and a busy run gathers plenty of results per
+cell, m shrinks and the cells speak for themselves.
 
 Every parameter carries a diagonal Gaussian posterior (mean, precision),
 updated online by the Laplace approximation for logistic regression (the
@@ -19,12 +33,14 @@ noise each step so it keeps following the learner; cell parameters get
 almost none, so change is read as the learner moving, not the cells.
 
 Choosing: for each training cell, expected progress is the rate its
-predicted accuracy is changing, sigmoid'(z) * |velocity(theta) . a_c|,
-where velocity is the gap between a fast and a slow moving average of
-theta. Before anything moves, a constant KAPPA keeps sampling at the
-frontier (sigmoid' peaks where P = 0.5). Scores come from one posterior
-draw per batch (Thompson sampling), are divided by the cell's cost, and a
-FLOOR share of every batch is spread over all cells.
+accuracy is changing, by two estimates blended by the same weights: the
+model's, |velocity(theta) . a_c|, where velocity is the gap between a fast
+and a slow moving average of theta; and the cell's own, the gap between its
+fast and slow averages. Each is scaled to a mean of 1 over the cells. The
+score is P(1 - P) * (KAPPA + progress): before anything moves, KAPPA keeps
+sampling at the frontier, where P(1 - P) peaks. Scores come from one
+posterior draw per batch (Thompson sampling), are divided by the cell's
+cost, and a FLOOR share of every batch is spread over all cells.
 
 Pure Python: a few thousand parameters, updated per report on a CPU.
 """
@@ -61,6 +77,10 @@ class FactoredTeacher(Teacher):
     TAU_CELL = 1e-6  # cell-parameter variance added per observation
     FAST, SLOW = 0.02, 0.002  # moving averages of theta, per observation
     PRIOR_SLOPE = 0.5  # initial logit cost of one difficulty level
+    PRIOR_WEIGHTS = (1.0, 4.0, 16.0, 64.0)  # candidates for what the prior is worth, in results
+    WEIGHT_DECAY = 0.999  # per result, for the candidates' running log losses
+    CELL_DECAY = 0.99  # per result on a cell: how fast its record fades
+    CELL_FAST, CELL_SLOW = 0.1, 0.02  # moving averages of a cell's results
 
     def __init__(self, space: CellSpace, seed: int = 0):
         super().__init__(space, seed)
@@ -81,6 +101,10 @@ class FactoredTeacher(Teacher):
         self.fast = list(self.theta)
         self.slow = list(self.theta)
         self._coords: dict[Cell, list[str]] = {}
+        # cell -> [decayed hits, decayed count, fast average, slow average]
+        self.record: dict[Cell, list[float]] = {}
+        self.weight_loss = [0.0] * len(self.PRIOR_WEIGHTS)
+        self.prior_weight = self.PRIOR_WEIGHTS[1]
 
     # -- the model ---------------------------------------------------------
 
@@ -103,9 +127,19 @@ class FactoredTeacher(Teacher):
         z = sum(theta[k] * a[k] for k in range(r)) - b
         return z, a
 
-    def predict(self, cell: Cell) -> float:
+    def predict_factored(self, cell: Cell) -> float:
         z, _ = self._logit(cell, self.theta, self.A, self.B, self.S)
         return _sigmoid(z)
+
+    def predict(self, cell: Cell) -> float:
+        return self._blend(cell, self.predict_factored(cell))
+
+    def _blend(self, cell: Cell, prior: float, m: float | None = None) -> float:
+        rec = self.record.get(cell)
+        if rec is None:
+            return prior
+        m = self.prior_weight if m is None else m
+        return (rec[0] + m * prior) / (rec[1] + m)
 
     # -- learning from reports ---------------------------------------------
 
@@ -119,6 +153,21 @@ class FactoredTeacher(Teacher):
         if not obs:
             return
         w = 1.0 / len(obs)  # exact and soft describe one result: split its weight
+        y0 = obs[0]  # exact match if known, else soft
+        prior = self.predict_factored(cell)
+        for i, m in enumerate(self.PRIOR_WEIGHTS):
+            p = min(max(self._blend(cell, prior, m), 1e-4), 1.0 - 1e-4)
+            ll = -(y0 * math.log(p) + (1.0 - y0) * math.log(1.0 - p))
+            self.weight_loss[i] = self.weight_loss[i] * self.WEIGHT_DECAY + ll
+        best = min(range(len(self.PRIOR_WEIGHTS)), key=self.weight_loss.__getitem__)
+        self.prior_weight = self.PRIOR_WEIGHTS[best]
+        rec = self.record.get(cell)
+        if rec is None:
+            rec = self.record[cell] = [0.0, 0.0, y0, y0]
+        rec[0] = rec[0] * self.CELL_DECAY + y0
+        rec[1] = rec[1] * self.CELL_DECAY + 1.0
+        rec[2] += self.CELL_FAST * (y0 - rec[2])
+        rec[3] += self.CELL_SLOW * (y0 - rec[3])
         r = self.RANK
         cx = self._cx(cell)
         t = task_key(cell)
@@ -189,17 +238,28 @@ class FactoredTeacher(Teacher):
             theta, A, B, S = self.theta, self.A, self.B, self.S
         v = self._velocity()
         r = self.RANK
-        prog, slope = [], []
+        slope, model, own, weight = [], [], [], []
         for c in cells:
             z, _ = self._logit(c, theta, A, B, S)
             _, a_mean = self._logit(c, self.theta, self.A, self.B, self.S)
-            p = _sigmoid(z)
+            p = self._blend(c, _sigmoid(z))
+            rec = self.record.get(c)
+            n = rec[1] if rec else 0.0
+            if rng is not None:
+                # The record's own uncertainty: a binomial proportion's.
+                sd = math.sqrt(p * (1.0 - p) / (n + self.prior_weight + 1.0))
+                p = min(max(p + sd * rng.gauss(), 1e-4), 1.0 - 1e-4)
             slope.append(p * (1.0 - p))
-            prog.append(abs(sum(v[k] * a_mean[k] for k in range(r))))
-        scale = sum(prog) / len(prog) if prog else 0.0
+            model.append(abs(sum(v[k] * a_mean[k] for k in range(r))))
+            own.append(abs(rec[2] - rec[3]) if rec else 0.0)
+            weight.append(n / (n + self.prior_weight))
+        m_scale = sum(model) / len(model) if model else 0.0
+        o_scale = sum(own) / len(own) if own else 0.0
         out = []
-        for c, sl, pr in zip(cells, slope, prog):
-            rel = pr / scale if scale > 1e-12 else 0.0
+        for c, sl, m, o, w in zip(cells, slope, model, own, weight):
+            m_rel = m / m_scale if m_scale > 1e-12 else 0.0
+            o_rel = o / o_scale if o_scale > 1e-12 else 0.0
+            rel = (1.0 - w) * m_rel + w * o_rel
             out.append(sl * (self.KAPPA + rel) / self.space.cost(c))
         return out
 
@@ -238,6 +298,7 @@ class FactoredTeacher(Teacher):
         for t, d in sorted(self.frontier().items()):
             out[f"teacher/frontier/{t}"] = float(d)
         out["teacher/ability_speed"] = math.sqrt(sum(x * x for x in self._velocity()))
+        out["teacher/prior_weight"] = self.prior_weight
         return out
 
     def state_dict(self) -> dict:
@@ -246,6 +307,8 @@ class FactoredTeacher(Teacher):
             "A": self.A, "QA": self.QA, "B": self.B, "QB": self.QB,
             "S": self.S, "QS": self.QS, "theta": self.theta, "Qtheta": self.Qtheta,
             "fast": self.fast, "slow": self.slow,
+            "record": {c.key(): v for c, v in self.record.items()},
+            "weight_loss": self.weight_loss, "prior_weight": self.prior_weight,
         }
 
     def load_state_dict(self, state: dict) -> None:
@@ -260,3 +323,9 @@ class FactoredTeacher(Teacher):
         self.Qtheta = list(state["Qtheta"])
         self.fast = list(state["fast"])
         self.slow = list(state["slow"])
+        # Older states have no per-cell record; cells no longer trained on drop out.
+        saved = state.get("record") or {}
+        self.record = {c: list(saved[c.key()]) for c in self.space.train if c.key() in saved}
+        if len(state.get("weight_loss") or ()) == len(self.PRIOR_WEIGHTS):
+            self.weight_loss = list(state["weight_loss"])
+            self.prior_weight = state["prior_weight"]

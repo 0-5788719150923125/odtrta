@@ -60,8 +60,35 @@ def test_factored_leaves_impossible_cells_at_the_floor(space):
             t.observe(c, learner.train_on(c))
         if step >= 100:
             picked += cells
-    hopeless = [c for c in picked if c.task == "mul" and c.difficulty >= 7]
+    # Long multiplication is out of reach, except where a calculator does it.
+    hopeless = [c for c in picked if c.task == "mul" and c.difficulty >= 7 and not c.framing.startswith("tool.")]
     assert len(hopeless) / len(picked) < 0.03
+    assert max(learner.accuracy(c) for c in hopeless) < 0.05
+
+
+def test_prior_weight_follows_the_fit(space):
+    """Where the factored model fits and results per cell are few, the prior
+    is trusted; where cells disagree with it and results are plentiful, their
+    own records take over."""
+    from odtrta.document import Cell
+
+    t = make("factored", space, 0)
+    learner = SimulatedLearner(space, 0)
+    for _ in range(100):
+        for c in t.choose(32):
+            t.observe(c, learner.train_on(c))
+    assert t.prior_weight >= 16
+
+    # A learner the model can't describe: every cell's accuracy is arbitrary.
+    from odtrta.rng import Rng
+
+    rng = Rng("arbitrary")
+    truth = {c: rng.random() for c in space.train}
+    u = make("factored", space, 0)
+    for _ in range(300):
+        for c in u.choose(32):
+            u.observe(c, Outcome(correct=float(rng.random() < truth[c])))
+    assert u.prior_weight <= 4
 
 
 def test_factored_beats_the_baselines(space):

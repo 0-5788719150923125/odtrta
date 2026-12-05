@@ -1,9 +1,10 @@
 # The teacher
 
 Status: stage 0 built (`odtrta/teacher/`), with the three baselines below,
-and passing the simulated-learner test (roadmap step 2). Not yet run on a
-real learner. Stage 1 starts once there are logged reports from more than
-one run.
+passing the simulated-learner test (roadmap step 2) and the prediction test
+on a Praxis run's logged reports (step 3). Steering has not yet been
+compared on a real learner (step 4). Stage 1 starts once there are logged
+reports from more than one run.
 
 ## What it controls
 
@@ -37,6 +38,11 @@ learner that gets the digits right and keeps talking scores as correct.
 Answers that aren't a token sequence (an image a task asked for) report
 loss only.
 
+A document with a tool call counts as answered only if the call was right
+too: under greedy decoding a wrong call gets a wrong result back, and
+copying a result into the answer is easy. Without the call, a learner that
+can copy scores as one that can compute.
+
 Both signals feed the model. Exact match is what the teacher cares about,
 but a binary result near 0% or 100% says little; the answer's loss says how
 close a wrong answer was, so it carries more per report.
@@ -64,6 +70,26 @@ same answers. Here the items are cells:
   point the same way behave alike, and reading the vectors shows which
   tasks, views and framings the learner treats as the same skill. Bucketing
   cells by hand would fix that grouping in advance; the model learns it.
+- **Each cell's own record sits on top.** A fading count of the cell's
+  results, with the factored model's prediction as its prior, worth *m*
+  results. A cell with few results gets the model's prediction; one with
+  many gets its own.
+- **What the prior is worth is learned.** Several values of *m* each
+  predict every result before it's counted, and the teacher uses whichever
+  has predicted best lately. Where the factored model fits and results per
+  cell are few, *m* grows; where the model misses something and results
+  are plentiful, *m* shrinks and the cells speak for themselves.
+
+The record is there because the factored model alone falls short on a real
+learner. On a Praxis run's logged reports it predicted barely better than
+a per-task average, and far worse than a running count per cell. Two
+reasons. Interactions it can't represent: a calculator makes difficulty
+almost irrelevant, but the difficulty term is shared by every framing. And
+plenty of results: a run that trains on 150 odtrta documents a step gives
+each of 840 cells a result every few steps, so the cells aren't sparse.
+The factored part earns its keep where they are: early in a run, in a
+large cell space, and for cells never trained on (held-out framings and
+levels), which have no record at all.
 
 Two problems with simpler teachers go away:
 
@@ -78,15 +104,19 @@ Two problems with simpler teachers go away:
   frontier sits, and the teacher samples there. No separate controller,
   no deadband.
 
-The model is a few thousand parameters updated online from reports, on a
-CPU, in the same process as the sampler or the service.
+The model is a few thousand parameters and a few numbers per cell, updated
+online from reports, on a CPU, in the same process as the sampler or the
+service.
 
 ## What it chooses
 
-- **Expected progress per second.** For each candidate cell, the model
-  predicts how fast its accuracy is rising: the drift in ability along the
-  cell's loading, at the steep part of the logistic curve. That's divided
-  by what the cell costs to render ([modalities.md](modalities.md)).
+- **Expected progress per second.** For each candidate cell, how fast its
+  accuracy is rising, at the steep part of the logistic curve. Two
+  estimates, blended by the same weights as the prediction: the model's
+  (the drift in ability along the cell's loading) and the cell's own (the
+  gap between a fast and a slow average of its results, the
+  Teacher-Student Curriculum Learning signal at the finest grain). That's
+  divided by what the cell costs to render ([modalities.md](modalities.md)).
   Sampling where loss is highest instead gets stuck on cells the learner
   can't learn yet (the "noisy TV" trap from the RL curriculum work); a
   cell with no drift along its loading has no expected progress, however
@@ -152,12 +182,25 @@ architecture.
 
 Two tests, the first of which needs no steering at all.
 
-**Does the model predict?** Log every report from a run on a fixed mix,
-then fit learner models offline and score them on reports they haven't
-seen. If the factored model doesn't predict the next results better than a
-running average per (domain, task), the factorization isn't buying anything
-and steering by it won't either. This test reruns on logged data, so models
-can be compared without a GPU.
+**Does the model predict?** Every training result is predicted before
+anything learns from it, by the teacher and by two running averages: per
+task, and per cell. The teacher has to be at least as good as the per-cell
+count, and its factored part alone (`prior`) better than the per-task
+average, or the coordinates carry no structure for the cells that have no
+record. `odtrta.calibrate` runs the test live (Praxis logs it every few
+steps) and over a log of reports (`odtrta calibrate reports.jsonl`), so
+models can be compared without a GPU. On the Praxis run's reports, scored
+from step 6,000 (mean log loss, lower is better):
+
+| Predictor | Log loss |
+|---|---|
+| per-task average | 0.685 |
+| factored model alone | 0.670 |
+| teacher (factored model plus each cell's record) | 0.452 |
+| per-cell average | 0.451 |
+
+The per-task average is too weak a bar: any model that tells the tool
+framing from the others beats it.
 
 **Does steering help?** Accuracy climbing during a run proves nothing: a
 fixed generator makes accuracy climb too. So every test of steering is a
@@ -187,23 +230,27 @@ teacher is supposed to exploit.
 
 `odtrta/simulate.py` stands in for a learner: hidden skills shared across
 tasks, a cost per difficulty level, view and framing feature, a quirk per
-(task, framing) pair the model can't represent, and memorization of
-framings it sees often. Practice helps most at the frontier, so the
-simulator has the zone-of-proximal-development assumption built in: it
-tests that the machinery works, not that the hypothesis holds.
+(task, framing) pair the model can't represent, memorization of framings
+it sees often, and the interaction the real learner showed: in the tool
+framing, a level costs a seventh of what it costs elsewhere. Practice helps
+most at the frontier, so the simulator has the zone-of-proximal-development
+assumption built in: it tests that the machinery works, not that the
+hypothesis holds.
 
 Mean accuracy over training, held-out difficulty and held-out framing
 cells, three learners each (`odtrta simulate`):
 
 | Documents | fixed | loss | progress | factored |
 |---|---|---|---|---|
-| 3,000 | 0.50 | 0.36 | 0.54 | 0.62 |
-| 8,000 | 0.69 | 0.61 | 0.70 | 0.76 |
+| 3,000 | 0.58 | 0.49 | 0.60 | 0.66 |
+| 8,000 | 0.74 | 0.69 | 0.75 | 0.79 |
 
 Loss weighting does worst, as predicted: long multiplication keeps a high
 loss forever, and loss weighting keeps feeding it. The factored teacher
 places each task's frontier within one level of the truth after 150
-batches and leaves the out-of-reach cells at their floor (`tests/test_teacher.py`).
+batches, leaves the out-of-reach cells at their floor, and trusts its prior
+on the simulator (where the model fits and results per cell are few) but
+not on a learner whose cells are arbitrary (`tests/test_teacher.py`).
 
 ## Timing
 
@@ -214,9 +261,9 @@ process or on another machine.
 
 ## Next
 
-- Report logging in Praxis, then the offline prediction test on a fixed
-  run's reports.
 - The four-way comparison above, on arithmetic in Praxis.
+- The prediction test on held-out cells, which have no record: the probes'
+  predicted accuracy against their measured accuracy.
 - Several results per document, for conversations ([chat.md](chat.md)).
 
 ## To judge
@@ -224,9 +271,11 @@ process or on another machine.
 - The rank *r* (4 for now), and whether it grows with the number of
   domains.
 - The constants chosen by judgment, not measurement: the floor (5%), the
-  frontier weight KAPPA (0.5), and the moving-average rates that define
-  ability's velocity. The offline test on real reports is where they get
-  measured.
+  frontier weight KAPPA (0.5), the moving-average rates that define
+  ability's velocity and a cell's progress, how fast a cell's record fades
+  (0.99 per result), and the candidates for the prior's worth (1, 4, 16 and
+  64 results). The offline test on real reports is where they get
+  measured; `odtrta calibrate` replays a run in about a minute.
 - How fast ability is allowed to drift: fast enough to follow the learner,
   slow enough not to chase noise.
 - How ability and difficulty are pinned to a scale (the difficulty value

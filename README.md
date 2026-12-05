@@ -4,7 +4,7 @@ _One dataset to rule them all._
 
 ---
 
-**Status:** private, proof of concept. The core, the arithmetic domain and the first teacher are built and tested against simulated learners; the first run on a real learner (Praxis) is next. [next/roadmap.md](next/roadmap.md) is the order things get built in.
+**Status:** private, proof of concept. The core, the arithmetic domain and the first teacher are built, tested against simulated learners, and checked against a real learner's reports (Praxis); the steering comparison in Praxis is next. [next/roadmap.md](next/roadmap.md) is the order things get built in.
 
 ---
 
@@ -33,7 +33,7 @@ docs = stream.sample(32)                   # training documents
 probes = stream.sample(16, split="eval")   # held-out pairs: evaluate, never train
 stream.report([{"id": d.id, "correct": True,
                 "loss": {"answer": 0.12}, "tokens": {"answer": 3}} for d in docs])
-stream.metrics()                           # gaps and teacher state, as floats
+stream.metrics()                           # exact match and difficulty per task, gaps, teacher state
 ```
 
 `odtrta.adapters` turns documents into Hugging Face chat messages or plain text, finds the role spans in whatever a chat template renders, maps them onto a tokenizer's offsets, and builds reports from per-token losses ([next/interface.md](next/interface.md)).
@@ -44,6 +44,7 @@ odtrta rebuild <id>         # any document, rebuilt from its id
 odtrta info                 # cells, held-out sets, phrasing variety
 odtrta bench                # documents per second per core
 odtrta simulate             # every teacher against simulated learners
+odtrta calibrate REPORTS    # does the teacher predict a logged run's results? (step 3)
 ```
 
 </details>
@@ -71,7 +72,7 @@ Each part of the design has its own note in [next/](next/):
 
 <summary>layout</summary>
 
-- **`odtrta/`** - the package: the RNG (`rng.py`), documents and ids, grammars, the four layers (`core.py`, `framing.py`), the consumer interface (`stream.py`, `adapters.py`), the cell space, the simulated learner and the benchmark.
+- **`odtrta/`** - the package: the RNG (`rng.py`), documents and ids, grammars, the four layers (`core.py`, `framing.py`), the consumer interface (`stream.py`, `adapters.py`), the cell space, the simulated learner, the prediction test (`calibrate.py`) and the benchmark.
 - **`odtrta/teacher/`** - the factored teacher and the baselines it has to beat.
 - **`odtrta/domains/`** - one folder per domain: its code and its phrasing grammar.
 - **`tests/`** - RNG vectors, rebuild and golden tests, every domain's oracle and view tests, the teachers against simulated learners.

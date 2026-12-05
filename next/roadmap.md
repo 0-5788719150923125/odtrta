@@ -5,8 +5,9 @@ one starts. The design behind each is in its note.
 
 ## Proof of concept
 
-Steps 1 and 2 are built and their tests pass. Step 3 is next, and starts on
-the Praxis side.
+Steps 1 and 2 are built and their tests pass. Step 3's Praxis side is built
+(`../praxis/integrations/odtrta`), a run has logged reports, and the
+teacher passes step 3 on them. Step 4 is next.
 
 Steps 1 to 4 answer one question: does steering generation by the
 learner's statistics beat not steering? One domain with a spread of tasks
@@ -33,9 +34,12 @@ is enough to answer it, so code execution waits until after the answer.
 3. **Praxis reports** ([interface.md](interface.md)) - Praxis's side: the
    dataset type, a per-token document index, answers whole within a row,
    reports per document, logged. One run on a fixed mix with odtrta as the
-   only source. Test: fitted offline, the factored model predicts held-out
-   reports better than a running average per task. If it doesn't, the
-   teacher has nothing to steer with; fix the model before step 4.
+   only source. Test (`odtrta calibrate`): predicting each result before
+   learning from it, the teacher does at least as well as a running
+   average per cell, and its factored part alone beats a running average
+   per task. If not, the teacher has nothing to steer with; fix the model
+   before step 4. **Passed** on a `--gamma` run's reports, after the model
+   gained per-cell records ([teacher.md](teacher.md)).
 4. **The steering comparison** - fixed, loss, progress and factored
    teachers ([teacher.md](teacher.md)), at the same token budget and
    learner seed. Test: the factored teacher beats the best of the others

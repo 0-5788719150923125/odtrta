@@ -24,6 +24,10 @@ from odtrta.document import Document
 # When a token overlaps spans of several roles, the first listed wins.
 PRIORITY = ("answer", "call", "context", "slot")
 
+# Roles the learner has to get exactly right for a document to count as
+# answered: the answer, and any tool call made on the way to it.
+SCORED = ("answer", "call")
+
 
 def message_text(doc: Document, index: int) -> str:
     m = doc.messages[index]
@@ -73,9 +77,12 @@ def rendered_spans(doc: Document, rendered: str) -> list[tuple[int, int, str]]:
     """Role spans located in a rendered string (a chat template's output, or
     text with markers added around it). Each message's content, or the
     document's text, is found in order in ``rendered``; templates insert
-    content verbatim, so this works without knowing the template. A message
-    whose content can't be found (a natively rendered tool call) carries no
-    spans."""
+    content verbatim, so this works without knowing the template.
+
+    A tool call that a template lays out its own way (its own key order,
+    its own markers) isn't found verbatim. Its argument values are, so those
+    are located instead and carry the ``call`` role: the part of the call the
+    learner has to work out."""
     if doc.messages is None:
         text = to_text(doc)
         at = rendered.find(text)
@@ -94,6 +101,8 @@ def rendered_spans(doc: Document, rendered: str) -> list[tuple[int, int, str]]:
             continue
         at = rendered.rfind(content, 0, limit)
         if at < 0:
+            if m.tool_call is not None:
+                limit = _call_arguments(m.tool_call, rendered, limit, out)
             continue
         limit = at
         offset = 0
@@ -102,6 +111,23 @@ def rendered_spans(doc: Document, rendered: str) -> list[tuple[int, int, str]]:
             out.extend((s.start + at + offset, s.end + at + offset, s.role) for s in p.spans)
             offset += len(p.content) + 2
     return sorted(out)
+
+
+def _call_arguments(call, rendered: str, limit: int, out: list) -> int:
+    """Locate a tool call's argument values before ``limit``, last argument
+    first; append their spans and return the new limit."""
+    values = []
+    for v in (call.get("arguments") or {}).values():
+        values.append(v if isinstance(v, str) else json.dumps(v, ensure_ascii=False))
+    for v in reversed(values):
+        if not v:
+            continue
+        at = rendered.rfind(v, 0, limit)
+        if at < 0:
+            return limit
+        out.append((at, at + len(v), "call"))
+        limit = at
+    return limit
 
 
 def token_roles(spans: Sequence[tuple[int, int, str]], offsets: Sequence[Sequence[int]]) -> list[str]:
@@ -130,11 +156,14 @@ def make_report(
     """A report from per-token results aligned to target tokens.
 
     ``roles[i]`` is the role of target token i, ``losses[i]`` its loss and
-    ``hits[i]`` whether the argmax at that position equals it. The answer is
-    correct when every answer token is hit, and, when the answer ends its
-    turn, ``end_hit``: whether the token that closes the turn was hit too.
-    Without it, a learner that gets the digits right and keeps talking
-    would score as correct.
+    ``hits[i]`` whether the argmax at that position equals it.
+
+    ``exact`` says, per scored role (``answer``, ``call``), whether every one
+    of its tokens was hit. The document is ``correct`` when all of them are,
+    and, when the answer ends its turn, ``end_hit``: whether the token that
+    closes the turn was hit too. That is what greedy decoding would produce:
+    a wrong tool call gets a wrong result back, and a learner that gets the
+    digits right and keeps talking hasn't answered.
     """
     if len(roles) != len(losses) or (hits is not None and len(hits) != len(roles)):
         raise ValueError("roles, losses and hits must be aligned")
@@ -149,9 +178,15 @@ def make_report(
         "tokens": counts,
     }
     if hits is not None and counts.get("answer"):
-        ok = all(h for r, h in zip(roles, hits) if r == "answer")
+        exact = {
+            role: all(h for r, h in zip(roles, hits) if r == role)
+            for role in SCORED
+            if counts.get(role)
+        }
+        ok = all(exact.values())
         if end_hit is not None:
             ok = ok and bool(end_hit)
+        report["exact"] = exact
         report["correct"] = ok
     return report
 

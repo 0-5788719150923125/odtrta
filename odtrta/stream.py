@@ -5,7 +5,7 @@
     probes = stream.sample(16, split="eval") # held-out pairs, never train on these
     stream.report([{"id": d.id, "correct": True,
                     "loss": {"answer": 0.12}, "tokens": {"answer": 3}}])
-    stream.metrics()                         # gaps and teacher state, for a dashboard
+    stream.metrics()                         # learner, curriculum and teacher state, for a dashboard
 
 A consumer that never reports still gets a never-repeating dataset; the
 teacher then has nothing to steer by (``next/interface.md``).
@@ -20,10 +20,12 @@ from odtrta.document import Cell, DocId, Document
 from odtrta.framing import FRAMINGS
 from odtrta.generate import build, make_id
 from odtrta.rng import SPEC, Rng, derive, seed64
-from odtrta.space import Accepts, CellSpace
+from odtrta.space import Accepts, CellSpace, task_key
 from odtrta.teacher import Outcome, make
 
 GAP_DECAY = 0.995  # how fast old eval results fade from the gap estimates
+TASK_DECAY = 0.995  # per document on a task: how fast old results and samples fade
+SHARE_DECAY = 0.999  # per document sampled: how fast the curriculum's shares fade
 
 
 class Stream:
@@ -35,6 +37,14 @@ class Stream:
         self._pending: dict[str, tuple[str, str, float | None]] = {}
         # (gap, side) -> [decayed score sum, decayed count, decayed predicted sum]
         self._gaps: dict[tuple[str, str], list[float]] = defaultdict(lambda: [0.0, 0.0, 0.0])
+        # task -> [decayed exact-match sum, decayed count], from training reports
+        self._correct: dict[str, list[float]] = defaultdict(lambda: [0.0, 0.0])
+        # task -> [decayed difficulty sum, decayed count], from training samples
+        self._difficulty: dict[str, list[float]] = defaultdict(lambda: [0.0, 0.0])
+        # framing base -> [decayed exact-match sum, decayed count], from training reports
+        self._framing_correct: dict[str, list[float]] = defaultdict(lambda: [0.0, 0.0])
+        # "task/<task>" and "framing/<base>" -> decayed count of documents sampled
+        self._shares: dict[str, float] = defaultdict(float)
 
     # -- sampling ------------------------------------------------------------
 
@@ -61,6 +71,8 @@ class Stream:
                 doc = build(make_id(cell, self._seed("train")))
                 if self._fits(doc):
                     out.append(doc)
+                    _decay(self._difficulty[task_key(cell)], float(cell.difficulty))
+                    self._count_share(cell)
                 else:
                     self.counters["too_long"] += 1
             tries += 1
@@ -68,6 +80,12 @@ class Stream:
                 raise RuntimeError("no document fits the consumer's max_chars")
         self.counters["sampled/train"] += len(out)
         return out
+
+    def _count_share(self, cell: Cell) -> None:
+        for k in self._shares:
+            self._shares[k] *= SHARE_DECAY
+        self._shares[f"task/{task_key(cell)}"] += 1.0
+        self._shares[f"framing/{FRAMINGS[cell.framing].base}"] += 1.0
 
     def _sample_eval(self, n: int) -> list[Document]:
         """About n documents, as n // 2 pairs that differ in one thing. Framing pairs share the scene (the
@@ -143,6 +161,9 @@ class Stream:
                 self.counters["reports/ignored"] += 1
                 continue
             self.teacher.observe(parsed.cell, outcome)
+            if outcome.correct is not None:
+                _decay(self._correct[task_key(parsed.cell)], outcome.correct)
+                _decay(self._framing_correct[FRAMINGS[parsed.cell.framing].base], outcome.correct)
             self.counters["reports/train"] += 1
 
     def _observe_gap(self, pending: tuple[str, str, float | None], outcome: Outcome) -> None:
@@ -158,7 +179,30 @@ class Stream:
     # -- reading it ------------------------------------------------------------
 
     def metrics(self) -> dict[str, float]:
+        """``train/correct/<task>``: exact match on training documents, the
+        learner's own curve; ``train/correct_by_framing/<base>``, the same by
+        framing base (a tool that computes the answer makes a very different
+        task of it). ``sampled/difficulty/<task>``: the mean level generated,
+        the curriculum's climb. These fade per document on their key
+        (``TASK_DECAY``). ``sampled/share/task/<task>`` and
+        ``sampled/share/framing/<base>``: what share of recent documents the
+        curriculum gave each (``SHARE_DECAY``). Then held-out results and
+        their gaps, the teacher's own state, and counts."""
         out = dict(self.teacher.metrics())
+        tables = (
+            ("train/correct", self._correct),
+            ("train/correct_by_framing", self._framing_correct),
+            ("sampled/difficulty", self._difficulty),
+        )
+        for name, table in tables:
+            for task, (total, n) in sorted(table.items()):
+                if n > 0:
+                    out[f"{name}/{task}"] = total / n
+        for group in ("task", "framing"):
+            keys = [k for k in self._shares if k.startswith(group + "/")]
+            total = sum(self._shares[k] for k in keys)
+            for k in sorted(keys):
+                out[f"sampled/share/{k}"] = self._shares[k] / total
         for kind in ("framing", "difficulty"):
             sides = {}
             for side in ("seen", "heldout"):
@@ -200,6 +244,10 @@ class Stream:
             "counters": dict(self.counters),
             "teacher": self.teacher.state_dict(),
             "gaps": {f"{k}|{s}": v for (k, s), v in self._gaps.items()},
+            "correct": dict(self._correct),
+            "difficulty": dict(self._difficulty),
+            "framing_correct": dict(self._framing_correct),
+            "shares": dict(self._shares),
         }
 
     def load_state_dict(self, state: dict) -> None:
@@ -212,3 +260,15 @@ class Stream:
         for key, v in state["gaps"].items():
             kind, side = key.split("|")
             self._gaps[(kind, side)] = list(v)
+        self._correct = defaultdict(lambda: [0.0, 0.0], {k: list(v) for k, v in state["correct"].items()})
+        self._difficulty = defaultdict(lambda: [0.0, 0.0], {k: list(v) for k, v in state["difficulty"].items()})
+        # Absent from states saved before they were tracked.
+        self._framing_correct = defaultdict(
+            lambda: [0.0, 0.0], {k: list(v) for k, v in (state.get("framing_correct") or {}).items()}
+        )
+        self._shares = defaultdict(float, state.get("shares") or {})
+
+
+def _decay(acc: list[float], y: float) -> None:
+    acc[0] = acc[0] * TASK_DECAY + y
+    acc[1] = acc[1] * TASK_DECAY + 1.0

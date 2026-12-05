@@ -61,3 +61,29 @@ def test_report():
     assert make_report("x", roles, [0] * 4, [True, True, True, False])["correct"] is False
     assert make_report("x", roles, [0] * 4, [True] * 4, end_hit=False)["correct"] is False
     assert "correct" not in make_report("x", ["framing"], [0.0], [True])
+
+
+def test_a_wrong_tool_call_is_a_wrong_answer():
+    roles = ["framing", "call", "call", "context", "answer"]
+    r = make_report("x", roles, [0.0] * 5, [True, False, True, True, True], end_hit=True)
+    assert r["exact"] == {"answer": True, "call": False} and r["correct"] is False
+    r = make_report("x", roles, [0.0] * 5, [False, True, True, False, True], end_hit=True)
+    assert r["exact"] == {"answer": True, "call": True} and r["correct"] is True
+
+
+def test_tool_call_found_in_a_template_with_its_own_layout():
+    doc = build(make_id(Cell("arithmetic", "add", 4, "words", "tool.plain"), 2))
+    call = doc.messages[1].tool_call
+    expr = call["arguments"]["expression"]
+    # A template that writes the call its own way: other key order, own markers.
+    parts = []
+    for m in to_messages(doc, tool_calls="text"):
+        if m["role"] == "assistant" and m["content"].startswith("{"):
+            parts.append('[CALL]{"name": "calculator", "arguments": {"expression": "%s"}}[/CALL]' % expr)
+        else:
+            parts.append(f"<{m['role']}>{m['content']}</{m['role']}>")
+    rendered = "\n".join(parts)
+    spans = rendered_spans(doc, rendered)
+    assert [rendered[s:e] for s, e, r in spans if r == "call"] == [expr]
+    assert [rendered[s:e] for s, e, r in spans if r == "answer"] == [doc.answer()]
+    assert [rendered[s:e] for s, e, r in spans if r == "context"] == [doc.parts[2].content]

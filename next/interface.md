@@ -22,7 +22,7 @@ docs = stream.sample(32)
 stream.report([{"id": d.id, "correct": True,
                 "loss": {"answer": 0.12, "framing": 1.9},
                 "tokens": {"answer": 3, "framing": 20}} for d in docs])
-stream.metrics()       # gaps, frontier per task, counts: plain floats to log
+stream.metrics()       # exact match and sampled difficulty per task, gaps, frontier, counts: floats to log
 stream.record()        # versions, seed, teacher, held-out sets: log it once
 stream.state_dict()    # JSON-safe, for resuming a run
 ```
@@ -45,14 +45,20 @@ stream.state_dict()    # JSON-safe, for resuming a run
 ## A report
 
 Per document, a plain dict: its `id`; `loss`, the mean per-token loss on
-each role; `tokens`, the token count on each role; and `correct`, whether
-every answer token was the argmax (see [teacher.md](teacher.md)).
-`odtrta.adapters` builds one from per-token results: `rendered_spans`
-finds the role spans in whatever string a chat template produced,
-`token_roles` maps them onto a tokenizer's offsets, and `make_report`
-reduces per-token losses and hits. Checked against the Praxis and SmolLM2
-tokenizers and templates: the answer tokens cover exactly the answer in
-every one of a thousand documents.
+each role; `tokens`, the token count on each role; `exact`, whether every
+token was the argmax, per scored role (`answer`, and `call` for a tool
+call); and `correct`, whether all of them were and the answer stopped
+where it should (see [teacher.md](teacher.md)). `odtrta.adapters` builds
+one from per-token results: `rendered_spans` finds the role spans in
+whatever string a chat template produced, `token_roles` maps them onto a
+tokenizer's offsets, and `make_report` reduces per-token losses and hits.
+A template that writes tool calls its own way (Praxis's does) doesn't
+contain the call verbatim; its argument values are located instead, and
+they are what the `call` role covers. Checked against the Praxis and
+SmolLM2 tokenizers and templates: the answer tokens cover exactly the
+answer in every one of a thousand documents, and with Praxis's template
+the call tokens cover exactly the calculator expression in every tool
+document.
 
 Reports are optional. A consumer that sends none gets the default mix,
 which is still a never-repeating dataset.
@@ -108,6 +114,15 @@ So the split is control, not data:
 
 ## Praxis
 
+**Status:** built, in `../praxis/integrations/odtrta` (its README has the
+modes and the run plan). Every point below is done: the packer carries a
+`doc_keys` channel and never splits a keyed document, the trainer exposes
+per-token loss and hits on keyed tokens, tool calls go through Praxis's
+own layout to a `calculator` tool, and roles map onto tokens through the
+packer's own tokenization. Eval pairs are probed at validation by the
+integration rather than through the validation loader. It is opt-in by a
+flag (`--odtrta`), not a collection.
+
 Praxis consumes it through one dataset type, opt-in as its own collection,
 never mixed into its base collection: synthetic data in a mixture changes
 every run that carries it. Its existing generators (`synthetic-tool-calling`,
@@ -147,7 +162,6 @@ reports built from per-token results. What Praxis has to change:
 
 ## Next
 
-- The Praxis dataset type and per-document reports (roadmap step 3).
 - Several results per document, for conversations ([chat.md](chat.md)).
 
 ## To judge

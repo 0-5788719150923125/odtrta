@@ -6,6 +6,7 @@
     odtrta info                    cells, held-out sets, phrasing variety
     odtrta bench                   documents per second per core
     odtrta simulate                every teacher on simulated learners
+    odtrta calibrate REPORTS       the step 3 test over a log of reports
 """
 
 from __future__ import annotations
@@ -53,6 +54,10 @@ def main(argv: list[str] | None = None) -> int:
     m = sub.add_parser("simulate", help="compare teachers on simulated learners")
     m.add_argument("--documents", type=int, default=8000)
     m.add_argument("--seeds", type=int, default=3)
+
+    c = sub.add_parser("calibrate", help="does the teacher's model predict the learner? (step 3)")
+    c.add_argument("reports", help="JSON lines of reports, in the order they arrived")
+    c.add_argument("--from-step", type=int, default=0, help="score only results from this step on")
 
     args = ap.parse_args(argv)
 
@@ -102,6 +107,21 @@ def main(argv: list[str] | None = None) -> int:
         print(f"{'teacher':10s} " + " ".join(f"{c:>16s}" for c in cols))
         for name, row in res.items():
             print(f"{name:10s} " + " ".join(f"{row[c]:16.3f}" for c in cols))
+        return 0
+
+    if args.cmd == "calibrate":
+        from odtrta.calibrate import replay
+
+        with open(args.reports) as f:
+            res = replay(f, start_step=args.from_step)
+        n = int(res.pop("count"))
+        if not n:
+            print("no training reports with exact match to score")
+            return 1
+        print(f"mean log loss over {n:,} results (lower is better)")
+        for name, v in sorted(res.items(), key=lambda kv: kv[1]):
+            print(f"  {name:14s} {v:.4f}")
+        print(f"advantage over cell_average: {res['cell_average'] - res['factored']:+.4f}")
         return 0
 
     return 1
