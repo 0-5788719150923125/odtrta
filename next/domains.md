@@ -40,22 +40,25 @@ framings ([teacher.md](teacher.md)).
 | logic and puzzles | constraint problems, grids | a solver | text, grid image |
 | sound | tones, intervals, rhythms | signal synthesis | audio, notation, text |
 | spatial scenes | objects in a room (CLEVR-like) | the scene graph | text, image, 3D render |
-| encyclopedic facts | entities and relations | Wikidata dumps | text, tables |
+| knowledge ([knowledge.md](knowledge.md)) | subgraphs of entities and relations | queries over a pinned Wikidata extract | text, tables, tool calls |
 | real sources | photographs, speech, prose | none: reweighted only | as published |
 
 ## Order
 
-Arithmetic, then code execution, then charts. The first two are text and
-look nothing alike, which tests the four-layer design. Charts are the first
-scene with an image view. Everything after that is chosen by what the
+Arithmetic, then knowledge, then code execution, then charts. Knowledge
+comes early because it is what chat and question answering at small scale
+need most, and its tool framing is the ground for training from the
+learner's own states ([knowledge.md](knowledge.md)). Code execution is text
+that looks nothing like either, which tests the four-layer design. Charts
+are the first scene with an image view. Everything after that is chosen by what the
 learners' statistics show is missing.
 
 ## Next
 
 - Arithmetic's learnability test, which is the Praxis run (roadmap steps 3
   and 4).
-- Then code execution. Praxis's `synthetic-print` (the model asks the
-  question) waits for multi-turn framings ([chat.md](chat.md)).
+- Then knowledge, after multi-turn framings ([chat.md](chat.md)), which
+  Praxis's `synthetic-print` (the model asks the question) also waits for.
 
 ## To judge
 

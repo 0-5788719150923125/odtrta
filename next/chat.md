@@ -38,6 +38,74 @@ The risk is style, not truth: generated documents are short and alike, so
 they belong in a mix as a minority, with the framing gap watching for
 memorized phrasing.
 
+### Not odtrta alone
+
+A language model can't be pretrained on odtrta alone, and no change to how
+replies are synthesized fixes that. A program creates unlimited fresh
+computation but no knowledge of the world, and most of what a good reply
+to an open question needs is knowledge and convention. It has to come
+from real text.
+
+The routes that look like synthesis all come back to the corpus:
+
+- **Next-token distributions retrieved from a corpus** (a vector index, a
+  suffix array, a trie or radix tree over continuations) are an n-gram or
+  unbounded-n-gram model of it (Infini-gram), or a kNN-LM. Trained on as
+  soft targets, they are the corpus: at long contexts the match is unique
+  and the target is the corpus's own next token, and at short ones it is a
+  smoothed copy. That is proxying, not synthesis.
+- **Text generated from a model of a corpus** (a Markov chain, a trie walk)
+  carries no more about the corpus than the corpus does (the data
+  processing inequality), and usually much less.
+- **Text written by a language model** (TinyStories, Phi's textbooks) works
+  because that model learned from real text, and it breaks the rule that
+  no answer is written by a model.
+
+What only programs add is what a corpus lacks: answers that are right by
+construction, fresh instances without end, and control over difficulty.
+Letting the learner explore, asking questions and using the answers,
+changes where knowledge sits and how it arrives, not whether it has to
+come from somewhere ([knowledge.md](knowledge.md)). A
+run with odtrta as the only source is still worth doing, as an experiment
+([answer_sets.md](answer_sets.md)): it isolates what the programs teach. It
+won't produce a model that chats.
+
+### Real text as scenes
+
+The way real language enters odtrta without giving up computed answers is
+as a scene: a passage or a table from a maintained corpus
+([content.md](content.md)), with questions a program answers over it.
+
+- **Extractive questions:** the answer is a span of the passage, found by
+  the program that wrote the question (quote the sentence that names a
+  date; which paragraph mentions a person).
+- **Tables:** questions answered by running a query over the table (SQL
+  over a Wikipedia table: the largest value, the row that matches, a sum
+  over a column).
+- **Counting and locating:** how many times a name appears, what comes
+  after a phrase.
+- **Cloze:** a span removed from the passage, to be filled back in.
+- **Unanswerable:** a question the passage doesn't settle, and a reply
+  that says so.
+
+The learner reads real prose and tables and answers questions about them,
+and every answer is computed. A knowledge base is the same idea with
+facts in place of passages, asked about in every direction, in context,
+through a tool, or closed book ([knowledge.md](knowledge.md)). Of everything here, it does the most for
+question answering at small scale: it is "answering from what's in front
+of it" with real text in front of it.
+
+### All data through odtrta
+
+"Every source passes through odtrta" has two meanings. As control, it is
+planned: real sources report to the teacher by name and it weights them
+([interface.md](interface.md), roadmap step 11), while their documents
+never pass through odtrta. As serving, with odtrta handing out the real
+sources' documents, it reverses the rule that real datasets are never
+proxied, and makes odtrta a data loader responsible for every source's
+licensing and availability. That is a choice to make on its merits, not
+something answer sets or retrieval should bring in under another name.
+
 ## Instruction following
 
 The answer-format layer is an instruction-following generator. Every format
@@ -77,11 +145,9 @@ answer is computed from the scene and the turns before it:
 - **Corrections:** the user asserts a wrong value; the reply computes the
   right one and says what was wrong.
 
-Real prose fits the same mold once there is content to draw from
-([content.md](content.md)): a passage from a maintained corpus is the
-scene, and the tasks are ones a program can answer over it (quote the
-second sentence, count the mentions of a name, say which paragraph says
-something).
+Real prose and tables fit the same mold once there is content to draw from
+(see "Real text as scenes", above): the passage arrives in one turn and the
+questions over it in the turns that follow.
 
 ## What the design has to grow
 
@@ -91,6 +157,11 @@ something).
 - **Tasks over tasks.** A follow-up's answer depends on an earlier answer,
   so a multi-turn framing chains tasks over one scene instead of asking
   one.
+- **Every correct reply, not one.** Phrasings, clarifying questions and
+  "the scene doesn't say" each have many correct forms. Exact match
+  against one drawn form scores the others as wrong; set exact match
+  accepts any of them, and the whole set can be the training target
+  ([answer_sets.md](answer_sets.md)).
 - **Turns not to train on.** A correction needs a wrong value in the
   conversation, and the learner must not be trained to produce it. That's
   a role the consumer masks, and the reason roles exist.
@@ -101,6 +172,9 @@ something).
   (follow-ups and unanswerable questions), and reports with one result per
   answer.
 - The length, persistence and multi-part instruction families.
+- The first real-text domains: tables with questions answered by query, on
+  pinned content ([content.md](content.md)), and Wikidata as a knowledge
+  base ([knowledge.md](knowledge.md)).
 
 ## To judge
 
@@ -109,3 +183,7 @@ something).
   evaluations, not by odtrta's).
 - Whether "I can't answer that" is phrased by the framing grammar, or is a
   structured answer that a format renders.
+- Whether odtrta ever serves real sources' documents (reversing "never
+  proxied"), or only steers them.
+- Which corpus the first real-text domain draws from, and under what
+  license.

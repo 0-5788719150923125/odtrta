@@ -62,6 +62,8 @@ Each part of the design has its own note in [next/](next/):
 - [The interface](next/interface.md) - what a consumer gets, what it reports back, and how a run records exactly what it saw.
 - [Domains](next/domains.md) - the planned domains, each with the program that computes its answers.
 - [Chat, instructions and pretraining](next/chat.md) - what odtrta can teach a chat model, and what it can't.
+- [Knowledge](next/knowledge.md) - a knowledge base as the world: questions computed by query, asked every way, in context, through a tool or closed book, and training from the learner's own states.
+- [Answer sets](next/answer_sets.md) - scoring and training against every phrasing a scene allows, tested by a run with odtrta as the only data.
 - [Content](next/content.md) - where phrasing, corpora and real passages are stored.
 - [Engineering](next/engineering.md) - where generation time goes, determinism, packaging, and when native code is worth it.
 - [Roadmap](next/roadmap.md) - what gets built, in order.

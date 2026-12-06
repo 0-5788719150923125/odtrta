@@ -49,25 +49,43 @@ is enough to answer it, so code execution waits until after the answer.
 
 ## After
 
-5. **Conversations** ([chat.md](chat.md)) - a multi-turn framing over
+5. **Answer sets** ([answer_sets.md](answer_sets.md)) - each document's
+   whole set of phrasings as its target, and a Praxis run with odtrta as
+   its only source. Test: the set measurements (KL per role, set exact
+   match) log on a one-hot run first; then, at the same token budget, set
+   targets beat both one-hot training and one-hot with framing tokens
+   down-weighted on answer exact match, the framing gap, or documents to
+   learn each task, without losing on the others.
+6. **Conversations** ([chat.md](chat.md)) - a multi-turn framing over
    arithmetic scenes (follow-ups, unanswerable questions), with one
    result per answer in reports. Test: Praxis's held-out multi-turn
    accuracy rises without its own chat evaluations falling.
-6. **Code execution** - generated programs, run in a long-lived sandbox.
+7. **Knowledge** ([knowledge.md](knowledge.md)) - Wikidata as a pinned
+   knowledge base, questions computed by query, in context, through a
+   tool, and closed book. Test: the in-context and tool framings are
+   learned on held-out phrasings, and the direction gap (a fact's trained
+   direction against its held-out reverse) is measured and shrinks as more
+   relations are trained both ways.
+8. **Training from the learner's own states** - the learner writes its
+   own tool calls in the training loop, and odtrta labels the next turn
+   from wherever it ends up ([knowledge.md](knowledge.md)). Test:
+   at the same budget, bad calls get caught and fixed more often than with
+   documents written ahead of time.
+9. **Code execution** - generated programs, run in a long-lived sandbox.
    Test: the same interfaces serve it unchanged; if they don't, fix them
-   now, while only two domains depend on them.
-7. **Charts** ([modalities.md](modalities.md)) - the first image view,
+   now, while only a few domains depend on them.
+10. **Charts** ([modalities.md](modalities.md)) - the first image view,
    with a small vision-language model as the reference consumer. Test: the
    modality gap is measurable, and shrinks when image views of scenes the
    learner already answers from text are added.
-8. **Real sources as cells** ([interface.md](interface.md)) - Praxis
+11. **Real sources as cells** ([interface.md](interface.md)) - Praxis
    reports its other sources by name and the teacher weights them. Test:
    the mixed run is no worse on those sources than Praxis's own loss
    weighting.
-9. **The service** - odtrta as its own process, rolling pools for
+12. **The service** - odtrta as its own process, rolling pools for
    expensive views.
-10. **Snapshots** - a revision rendered to files for the Hub.
-11. **Public release** - PyPI through trusted publishing
+13. **Snapshots** - a revision rendered to files for the Hub.
+14. **Public release** - PyPI through trusted publishing
    ([engineering.md](engineering.md)), once the project stops being
    private.
 
