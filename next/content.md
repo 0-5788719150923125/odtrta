@@ -40,7 +40,7 @@ Wikidata, census name lists, WordNet). Small extracts of them live in git
 next to the script that made them. Larger extracts, and real passages, live
 outside the repository:
 
-- **Hosted as a Hugging Face dataset repo,** private while odtrta is.
+- **Hosted as a Hugging Face dataset repo,** public like odtrta.
   Praxis already depends on the Hub, so this adds no infrastructure, and the
   Hub versions files by commit and serves large ones from a CDN.
 - **Pinned by revision and hash.** A domain names each file by repo,

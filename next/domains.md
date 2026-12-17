@@ -1,7 +1,8 @@
 # Domains
 
-Status: arithmetic built (`odtrta/domains/arithmetic/`); it hasn't faced
-a real learner yet. A domain gets built when the one before it passes its
+Status: arithmetic built (`odtrta/domains/arithmetic/`: add, sub, mul,
+div, sqrt, pow, sum, product, max, next), and a real learner (Praxis) has
+reported on its first five tasks. A domain gets built when the one before it passes its
 learnability test, never in bulk.
 
 ## What a domain is

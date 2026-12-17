@@ -123,14 +123,14 @@ packer's own tokenization. Eval pairs are probed at validation by the
 integration rather than through the validation loader. It is opt-in by a
 flag (`--odtrta`), not a collection.
 
-Praxis consumes it through one dataset type, opt-in as its own collection,
-never mixed into its base collection: synthetic data in a mixture changes
-every run that carries it. Its existing generators (`synthetic-tool-calling`,
-`synthetic-print`) move here as odtrta's first arithmetic domain (the
-calculator tool calls are the `tool` framing; `synthetic-print`'s
-model-asks-first shape is not yet built), and its loss-driven mixture
-weighting is one of the baselines the teacher has to beat
-([teacher.md](teacher.md)).
+Praxis consumes it through one flag, never through a collection:
+synthetic data in a mixture changes every run that carries it. Its
+existing generators move here as odtrta's first arithmetic domain.
+`synthetic-tool-calling` is gone from Praxis: its operations are
+arithmetic tasks and its calculator calls are the `tool` framing.
+`synthetic-print`'s model-asks-first shape is not built yet. Praxis's
+loss-driven mixture weighting is one of the baselines the teacher has to
+beat ([teacher.md](teacher.md)).
 
 odtrta provides everything on its side: documents as Hugging Face chat
 messages or plain text, role spans located in the rendered template, and

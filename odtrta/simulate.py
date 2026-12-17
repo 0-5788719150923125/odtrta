@@ -19,9 +19,10 @@ the zone-of-proximal-development assumption, and it is built in, so a win
 here shows the machinery works, not that the hypothesis holds. The Praxis
 run tests the hypothesis (``next/roadmap.md``).
 
-Arithmetic tasks get a fixed profile (comparison learns fast, addition and
-subtraction share a slower skill, long multiplication needs a skill that
-tops out after two digits); other tasks get random ones.
+Arithmetic tasks get a fixed profile (comparison learns fast; addition,
+subtraction and sums share a slower skill; long multiplication, division,
+roots and powers need a skill that tops out after two digits); other tasks
+get random ones.
 """
 
 from __future__ import annotations
@@ -63,6 +64,11 @@ ARITHMETIC = {
     "arithmetic.sub": TaskProfile((0.3, 0.8, 0.0), 0.5, 0.95, 0.05),
     "arithmetic.next": TaskProfile((0.5, 0.6, 0.0), 0.5, 0.75, 0.04),
     "arithmetic.mul": TaskProfile((0.0, 0.2, 1.0), 1.0, 1.40, 0.05),
+    "arithmetic.sum": TaskProfile((0.2, 0.9, 0.0), 0.5, 0.95, 0.04),
+    "arithmetic.div": TaskProfile((0.0, 0.3, 1.0), 1.0, 1.40, 0.05),
+    "arithmetic.sqrt": TaskProfile((0.0, 0.2, 1.0), 1.2, 1.50, 0.04),
+    "arithmetic.pow": TaskProfile((0.0, 0.2, 1.0), 1.0, 1.60, 0.04),
+    "arithmetic.product": TaskProfile((0.0, 0.2, 1.0), 1.2, 1.20, 0.05),
 }
 
 

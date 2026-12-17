@@ -73,6 +73,70 @@ next = [
     "<what> the next number after {terms}?",
 ]
 
+div = [
+    "<what> {a} divided by {b}?",
+    "<what> {a} / {b}?",
+    "<what> {a} ÷ {b}?",
+    "{a} / {b} = ?",
+    "{a} ÷ {b} = ?",
+    "{a} / {b}",
+    "<imp> {a} ÷ {b}.",
+    "<imp> {a} divided by {b}.",
+    "<imp_q> {a} divided by {b}?",
+    "Divide {a} by {b}.",
+    "<what> the quotient of {a} and {b}?",
+    "How many times does {b} go into {a}?",
+    "What do you get if you divide {a} by {b}?",
+    "How much is {a} divided by {b}?",
+]
+sqrt = [
+    "<what> the square root of {a}?",
+    "<what> √{a}?",
+    "√{a} = ?",
+    "sqrt({a}) = ?",
+    "<imp> the square root of {a}.",
+    "<imp> √{a}.",
+    "<imp_q> the square root of {a}?",
+    "Take the square root of {a}.",
+    "Which number squared gives {a}?",
+    "What number times itself is {a}?",
+]
+pow = [
+    "<what> {a} to the power of {b}?",
+    "<what> {a}^{b}?",
+    "{a}^{b} = ?",
+    "{a} ** {b} = ?",
+    "{a}^{b}",
+    "<imp> {a}^{b}.",
+    "<imp> {a} to the power of {b}.",
+    "<imp_q> {a} raised to the power {b}?",
+    "Raise {a} to the power {b}.",
+    "What do you get if you raise {a} to the power of {b}?",
+    "How much is {a} to the power of {b}?",
+]
+sum = [
+    "<what> the sum of {terms}?",
+    "<imp> the sum of {terms}.",
+    "<imp_q> the sum of {terms}?",
+    "Add up {terms}.",
+    "Add these numbers: {terms}.",
+    "What do {terms} add up to?",
+    "<what> the total of {terms}?",
+    "Find the total: {terms}.",
+    "Sum these: {terms}.",
+    "How much do {terms} come to altogether?",
+]
+product = [
+    "<what> the product of {terms}?",
+    "<imp> the product of {terms}.",
+    "<imp_q> the product of {terms}?",
+    "Multiply {terms}.",
+    "Multiply these numbers: {terms}.",
+    "Multiply together {terms}.",
+    "What do you get if you multiply {terms}?",
+    "Find the product: {terms}.",
+]
+
 [say]
 add = [
     "The sum of {a} and {b} is {answer}.",
@@ -112,6 +176,42 @@ next = [
     "It's {answer}.",
 ]
 
+div = [
+    "{a} divided by {b} is {answer}.",
+    "The quotient is {answer}.",
+    "{a} ÷ {b} = {answer}.",
+    "Dividing {a} by {b} gives {answer}.",
+    "{b} goes into {a} {answer} times.",
+    "The answer is {answer}.",
+]
+sqrt = [
+    "The square root of {a} is {answer}.",
+    "√{a} = {answer}.",
+    "{answer} squared is {a}.",
+    "It's {answer}.",
+    "The answer is {answer}.",
+]
+pow = [
+    "{a} to the power of {b} is {answer}.",
+    "{a}^{b} = {answer}.",
+    "Raising {a} to the power {b} gives {answer}.",
+    "The result is {answer}.",
+    "The answer is {answer}.",
+]
+sum = [
+    "The sum is {answer}.",
+    "They add up to {answer}.",
+    "The total is {answer}.",
+    "Altogether that's {answer}.",
+    "The answer is {answer}.",
+]
+product = [
+    "The product is {answer}.",
+    "Multiplied together, they make {answer}.",
+    "That comes to {answer}.",
+    "The answer is {answer}.",
+]
+
 [state]
 add = [
     "{a} + {b} = {answer}",
@@ -141,4 +241,32 @@ next = [
     "{terms}, {answer}",
     "The sequence {terms} continues with {answer}.",
     "After {terms} comes {answer}.",
+]
+div = [
+    "{a} / {b} = {answer}",
+    "{a} ÷ {b} = {answer}",
+    "{a} divided by {b} equals {answer}.",
+    "The quotient of {a} and {b} is {answer}.",
+]
+sqrt = [
+    "√{a} = {answer}",
+    "sqrt({a}) = {answer}",
+    "The square root of {a} is {answer}.",
+    "{answer} squared is {a}.",
+]
+pow = [
+    "{a}^{b} = {answer}",
+    "{a} ** {b} = {answer}",
+    "{a} to the power of {b} equals {answer}.",
+    "{a} raised to the power {b} is {answer}.",
+]
+sum = [
+    "The sum of {terms} is {answer}.",
+    "{terms} add up to {answer}.",
+    "The total of {terms} is {answer}.",
+]
+product = [
+    "The product of {terms} is {answer}.",
+    "{terms} multiplied together make {answer}.",
+    "Multiplying {terms} gives {answer}.",
 ]

@@ -85,9 +85,8 @@ is enough to answer it, so code execution waits until after the answer.
 12. **The service** - odtrta as its own process, rolling pools for
    expensive views.
 13. **Snapshots** - a revision rendered to files for the Hub.
-14. **Public release** - PyPI through trusted publishing
-   ([engineering.md](engineering.md)), once the project stops being
-   private.
+14. **PyPI release** - through trusted publishing
+   ([engineering.md](engineering.md)); the repository is already public.
 
 After that: domains in the order the learners' statistics ask for them,
 the stage 1 teacher once several runs have reported, then scenes with

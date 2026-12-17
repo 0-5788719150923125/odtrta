@@ -23,7 +23,9 @@ visibly lack, because each has an answer a program can check:
 - **Knowing when it can't answer:** a question the context doesn't
   determine, and saying so instead of guessing.
 
-Human data teaches the voice; odtrta teaches the parts that can be wrong.
+Human data teaches the voice; odtrta teaches the parts that can be wrong,
+and can steer which human conversations get trained on, by their margins
+(see "Real conversations by margin", below).
 
 ## Pretraining
 
@@ -94,6 +96,35 @@ facts in place of passages, asked about in every direction, in context,
 through a tool, or closed book ([knowledge.md](knowledge.md)). Of everything here, it does the most for
 question answering at small scale: it is "answering from what's in front
 of it" with real text in front of it.
+
+### Real conversations by margin
+
+No program writes a chat reply, but choosing among real conversations
+doesn't need one. Under hinge loss a model depends only on its support
+vectors, the examples on or inside the margin; the rest can be removed
+without changing it. Whether an example is a support vector takes a
+margin, and real text supplies one at every position: the learner's logit
+for the text's own next token minus its best alternative, or, in Praxis's
+hinge fast weights, the margin of the true next input over the best input
+already seen (those fast weights already store only the positions inside
+the margin). Exact match on a whole reply has no margin, which is why the
+grade has to come from a continuous score.
+
+So a trainer can report, for each real conversation, the share of its
+positions inside the margin, and the teacher can weight real conversations
+by it the way it weights generated cells by exact match. The conversations
+stay with the trainer and odtrta sees only numbers, so nothing is proxied.
+This is roadmap step 11 (real sources as cells) at the granularity of a
+document.
+
+Two limits. Cross-entropy never zeroes an example's gradient (the logit
+gradient's entries sum in absolute value to 2(1 - p) for a true-token
+probability p), so dropping the examples outside the margin is approximate
+for a language model. And mislabeled or unlearnable examples are support
+vectors too; selecting by loss alone favors them, and selecting by the
+loss a model could still remove does better (Mindermann et al. 2022,
+RHO-LOSS). Sampling by predicted progress, with a floor, is the teacher's
+answer to the same problem. None of it adds knowledge the corpus lacks.
 
 ### All data through odtrta
 
@@ -175,6 +206,8 @@ questions over it in the turns that follow.
 - The first real-text domains: tables with questions answered by query, on
   pinned content ([content.md](content.md)), and Wikidata as a knowledge
   base ([knowledge.md](knowledge.md)).
+- Per-document margin reports from a real chat source, once real sources
+  are cells (roadmap step 11).
 
 ## To judge
 
@@ -187,3 +220,5 @@ questions over it in the turns that follow.
   proxied"), or only steers them.
 - Which corpus the first real-text domain draws from, and under what
   license.
+- Which margin a real conversation reports: the logit margin of each next
+  token, or the fast weights' margin in the space of inputs.

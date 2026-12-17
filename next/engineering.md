@@ -88,11 +88,11 @@ environment, not only about the code.
   `odtrta[algebra]` and the like pull in each domain's own. `pyproject.toml`
   with a standard build backend; a Rust extension, if one ever comes,
   switches the backend to maturin and ships wheels.
-- **Private until the test passes.** While odtrta is private, Praxis
-  installs it from the local path (`pip install -e ../odtrta`) or a git URL.
-  PyPI is public by nature, so uploading waits until the project goes
-  public. When it does: GitHub Actions with PyPI trusted publishing (no
-  stored tokens), building on a version tag.
+- **Public on GitHub, PyPI later.** Praxis installs odtrta from its git
+  URL (the integration's `pyproject.toml`), or from a checkout with
+  `pip install -e` while both are being worked on. PyPI uploads come with
+  GitHub Actions and trusted publishing (no stored tokens), building on a
+  version tag.
 - **The package version is not a domain version.** A release can bump
   several domains or none; runs record domain versions
   ([interface.md](interface.md)).

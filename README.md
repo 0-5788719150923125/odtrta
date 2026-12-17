@@ -4,7 +4,7 @@ _One dataset to rule them all._
 
 ---
 
-**Status:** private, proof of concept. The core, the arithmetic domain and the first teacher are built, tested against simulated learners, and checked against a real learner's reports (Praxis); the steering comparison in Praxis is next. [next/roadmap.md](next/roadmap.md) is the order things get built in.
+**Status:** proof of concept, public on GitHub (not yet on PyPI). The core, the arithmetic domain and the first teacher are built, tested against simulated learners, and checked against a real learner's reports (Praxis); the steering comparison in Praxis is next. [next/roadmap.md](next/roadmap.md) is the order things get built in.
 
 ---
 
